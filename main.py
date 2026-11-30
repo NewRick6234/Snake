@@ -1,113 +1,141 @@
-"""
-Starting Template
-
-Once you have learned how to use classes, you can begin your program with this
-template.
-
-If Python and Arcade are installed, this example can be run from the command line with:
-python -m arcade.examples.starting_template
-"""
+import random
 import arcade
 
-WINDOW_WIDTH = 1280
-WINDOW_HEIGHT = 720
-WINDOW_TITLE = "Starting Template"
+LARGURA = 800
+ALTURA = 600
+TAMANHO = 40
+COLUNAS = LARGURA // TAMANHO  # 20 colunas (0 a 19)
+LINHAS = ALTURA // TAMANHO    # 15 linhas (0 a 14)
+VELOCIDADE_PASSO = 0.15
 
 
-class GameView(arcade.View):
-    """
-    Main application class.
-
-    NOTE: Go ahead and delete the methods you don't need.
-    If you do need a method, delete the 'pass' and replace it
-    with your own code. Don't leave 'pass' in this program.
-    """
-
+class JogoSnake(arcade.View):
     def __init__(self):
         super().__init__()
-
         self.background_color = arcade.color.BLACK
-        self.sprites = arcade.SpriteList()
+        self.comecar_jogo()
 
-        # 2. Create & append your Sprite instance to the SpriteList
-        self.circle = arcade.Sprite()  # Sprite with the default texture
-        self.circle.position = self.center  # center sprite on screen
-        self.sprites.append(self.circle)  # Append the instance to the SpriteList
-        # If you have sprite lists, you should create them here,
-        # and set them to None
+    def comecar_jogo(self):
+        # Coordenadas inteiras da grade: (coluna, linha)
+        self.cobra = [
+            (10, 7),
+            (9, 7),
+            (8, 7),
+        ]
+        # Direção em células: direita = (+1 coluna, 0 linha)
+        self.dx = 1
+        self.dy = 0
 
-    def reset(self):
-        """Reset the game to the initial state."""
-        # Do changes needed to restart the game here if you want to support that
-        pass
+        self.tempo = 0.0
+        self.pontos = 0
+        self.game_over = False
+        self.comida = self.nova_comida()
+
+    def nova_comida(self):
+        while True:
+            col = random.randint(0, COLUNAS - 1)
+            row = random.randint(0, LINHAS - 1)
+            if (col, row) not in self.cobra:
+                return (col, row)
+
+    def para_pixels(self, col: int, row: int):
+        x = col * TAMANHO + TAMANHO / 2
+        y = row * TAMANHO + TAMANHO / 2
+        return x, y
+
+    def on_update(self, delta_time: float):
+        if self.game_over:
+            return
+
+        self.tempo += delta_time
+        if self.tempo < VELOCIDADE_PASSO:
+            return
+        self.tempo = 0.0
+
+        cabeca_col, cabeca_row = self.cobra[0]
+        nova_cabeca = (cabeca_col + self.dx, cabeca_row + self.dy)
+        ncol, nrow = nova_cabeca
+
+        # Bateu nas bordas da grade?
+        if ncol < 0 or ncol >= COLUNAS or nrow < 0 or nrow >= LINHAS:
+            self.game_over = True
+            return
+
+        # Bateu no próprio corpo?
+        if nova_cabeca in self.cobra:
+            self.game_over = True
+            return
+
+        self.cobra.insert(0, nova_cabeca)
+
+        # Comparação exata entre inteiros (coluna, linha)
+        if nova_cabeca == self.comida:
+            self.pontos += 1
+            self.comida = self.nova_comida()
+        else:
+            self.cobra.pop()
+
+    def on_key_press(self, key: int, key_modifiers: int):
+        if self.game_over and key == arcade.key.R:
+            self.comecar_jogo()
+            return
+
+        if key in (arcade.key.UP, arcade.key.W) and self.dy == 0:
+            self.dx = 0
+            self.dy = 1
+        elif key in (arcade.key.DOWN, arcade.key.S) and self.dy == 0:
+            self.dx = 0
+            self.dy = -1
+        elif key in (arcade.key.LEFT, arcade.key.A) and self.dx == 0:
+            self.dx = -1
+            self.dy = 0
+        elif key in (arcade.key.RIGHT, arcade.key.D) and self.dx == 0:
+            self.dx = 1
+            self.dy = 0
 
     def on_draw(self):
-        """
-        Render the screen.
-        """
-        
-        # This command should happen before we start drawing. It will clear
-        # the screen to the background color, and erase what we drew last frame.
         self.clear()
 
-        # Call draw() on all your sprite lists below
-        self.sprites.draw()
-    def on_update(self, delta_time):
-        """
-        All the logic to move, and the game logic goes here.
-        Normally, you'll call update() on the sprite lists that
-        need it.
-        """
-        pass
+        # Desenha a comida
+        fx, fy = self.para_pixels(*self.comida)
+        arcade.draw_rect_filled(
+            arcade.rect.XYWH(fx, fy, TAMANHO - 4, TAMANHO - 4),
+            arcade.color.RED,
+        )
 
-    def on_key_press(self, key, key_modifiers):
-        """
-        Called whenever a key on the keyboard is pressed.
+        # Desenha a cobra
+        for i, (col, row) in enumerate(self.cobra):
+            cx, cy = self.para_pixels(col, row)
+            cor = arcade.color.LIME_GREEN if i == 0 else arcade.color.GREEN
+            arcade.draw_rect_filled(
+                arcade.rect.XYWH(cx, cy, TAMANHO - 4, TAMANHO - 4),
+                cor,
+            )
 
-        For a full list of keys, see:
-        https://api.arcade.academy/en/latest/arcade.key.html
-        """
-        pass
+        arcade.draw_text(
+            f"Pontos: {self.pontos}",
+            15,
+            ALTURA - 35,
+            arcade.color.WHITE,
+            20,
+        )
 
-    def on_key_release(self, key, key_modifiers):
-        """
-        Called whenever the user lets off a previously pressed key.
-        """
-        pass
-
-    def on_mouse_motion(self, x, y, delta_x, delta_y):
-        """
-        Called whenever the mouse moves.
-        """
-        pass
-
-    def on_mouse_press(self, x, y, button, key_modifiers):
-        """
-        Called when the user presses a mouse button.
-        """
-        pass
-
-    def on_mouse_release(self, x, y, button, key_modifiers):
-        """
-        Called when a user releases a mouse button.
-        """
-        pass
+        if self.game_over:
+            arcade.draw_text(
+                "Game Over! Aperte R para reiniciar",
+                LARGURA / 2,
+                ALTURA / 2,
+                arcade.color.WHITE,
+                24,
+                anchor_x="center",
+            )
 
 
 def main():
-    """ Main function """
-    # Create a window class. This is what actually shows up on screen
-    window = arcade.Window(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE)
-
-    # Create and setup the GameView
-    game = GameView()
-
-    # Show GameView on screen
-    window.show_view(game)
-
-    # Start the arcade game loop
+    janela = arcade.Window(LARGURA, ALTURA, "Snake Simples")
+    jogo = JogoSnake()
+    janela.show_view(jogo)
     arcade.run()
-
 
 
 if __name__ == "__main__":
